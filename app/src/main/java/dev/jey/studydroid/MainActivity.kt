@@ -18,6 +18,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringArrayResource
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -99,6 +114,11 @@ private fun App(store: Store) {
     BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        val s0 = screen
+        if (s0 is Screen.Session) {
+            Session(store, s0, onDone = { r -> store.touchStreak(); screen = Screen.Done(r, s0.cards.size) })
+            return@Surface
+        }
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
                 when (val s = screen) {
@@ -107,7 +127,7 @@ private fun App(store: Store) {
                         onToggle = { file, on -> disabled = if (on) disabled - file else disabled + file; store.disabled = disabled },
                         onChanged = { decks = store.loadDecks() },
                         onBack = { screen = Screen.Home })
-                    is Screen.Session -> Session(store, s, onDone = { r -> store.touchStreak(); screen = Screen.Done(r, s.cards.size) })
+                    is Screen.Session -> {}
                     is Screen.Done -> Done(store, s, onAgain = { screen = Screen.Session(store.pickSession(active), active) }, onHome = { screen = Screen.Home })
                 }
             }
@@ -207,50 +227,162 @@ private fun displayName(ctx: android.content.Context, uri: Uri): String =
 
 // ---------- Session ----------
 
+private enum class Phase { QUESTION, EXERCISE, RESULT }
+
+/** Overlay colors: soft in light mode, deep in dark mode, so the flash never blinds. */
+@Composable
+private fun resultColor(ok: Boolean): Color {
+    val dark = isSystemInDarkTheme()
+    return when {
+        ok && dark -> Color(0xFF1D4A2A)
+        ok -> Color(0xFFCDEFD0)
+        dark -> Color(0xFF4A2323)
+        else -> Color(0xFFF8D7D5)
+    }
+}
+
 @Composable
 private fun Session(store: Store, s: Screen.Session, onDone: (Int) -> Unit) {
     val ctx = LocalContext.current
+    val view = LocalView.current
     val canSpeak = remember { SpeechRecognizer.isRecognitionAvailable(ctx) }
     var index by remember { mutableIntStateOf(0) }
     var right by remember { mutableIntStateOf(0) }
+    var combo by remember { mutableIntStateOf(0) }
+    var phase by remember { mutableStateOf(Phase.QUESTION) }
+    var lastOk by remember { mutableStateOf(false) }
+    var detail by remember { mutableStateOf<String?>(null) }
     val progress by animateFloatAsState(index.toFloat() / s.cards.size, label = "progress")
+    val card = s.cards[index]
+    val ex = remember(index) { Exercises.make(card, s.pool, store.state(card.id).box, canSpeak) }
 
-    Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth().padding(top = 8.dp))
-        AnimatedContent(
-            targetState = index,
-            transitionSpec = { (slideInHorizontally { it / 3 } + fadeIn()) togetherWith fadeOut() },
-            label = "card",
-            modifier = Modifier.weight(1f),
-        ) { i ->
-            if (i < s.cards.size) {
-                val card = s.cards[i]
-                val ex = remember(i) { Exercises.make(card, s.pool, store.state(card.id).box, canSpeak) }
-                ExerciseView(ex, onAnswered = { ok ->
-                    store.record(card.id, ok)
-                    if (ok) right++
-                }, onNext = {
-                    if (i + 1 >= s.cards.size) onDone(right) else index = i + 1
-                })
+    val next = {
+        view.buzz(Buzz.TAP)
+        if (index + 1 >= s.cards.size) onDone(right)
+        else { index++; detail = null; phase = Phase.QUESTION }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).widthIn(max = 560.dp).align(Alignment.TopCenter),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LinearProgressIndicator(progress = { progress }, Modifier.weight(1f))
+                AnimatedVisibility(combo >= 2) {
+                    Text("🔥 $combo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
             }
+            AnimatedContent(
+                targetState = index to (phase == Phase.QUESTION),
+                transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.96f)) togetherWith fadeOut(tween(120)) },
+                label = "phase",
+                modifier = Modifier.weight(1f),
+            ) { (_, asking) ->
+                if (asking) QuestionFocus(card.question) { view.buzz(Buzz.TAP); phase = Phase.EXERCISE }
+                else ExerciseView(ex) { ok, d ->
+                    if (phase != Phase.EXERCISE) return@ExerciseView
+                    store.record(card.id, ok)
+                    lastOk = ok
+                    detail = d
+                    if (ok) { right++; combo++ } else combo = 0
+                    view.buzz(if (ok) Buzz.RIGHT else Buzz.WRONG)
+                    if (ok && combo >= 3) view.postDelayed({ view.buzz(Buzz.RIGHT) }, 120)
+                    phase = Phase.RESULT
+                }
+            }
+        }
+        ResultOverlay(phase == Phase.RESULT, lastOk, combo, card.answer, detail, onNext = next)
+    }
+}
+
+/** The question alone, big and centered. Tap anywhere to get the answer options. */
+@Composable
+private fun QuestionFocus(question: String, onContinue: () -> Unit) {
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        0.35f, 0.9f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "alpha",
+    )
+    Box(
+        Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onContinue),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            question, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp),
+        )
+        Text(
+            stringResource(R.string.tap_answer), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = pulse),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+        )
+    }
+}
+
+/** Circle grows from the center over the whole screen, then the praise pops in. */
+@Composable
+private fun ResultOverlay(visible: Boolean, ok: Boolean, combo: Int, answer: String, detail: String?, onNext: () -> Unit) {
+    val radius = remember { Animatable(0f) }
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            delay(350) // let the tapped option light up first
+            show = true
+            radius.snapTo(0f)
+            radius.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        } else if (show) {
+            radius.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
+            show = false
+        }
+    }
+    if (!show) return
+
+    val color = resultColor(ok)
+    val praise = stringArrayResource(if (ok) R.array.praise else R.array.comfort)
+    val word = remember(visible, ok) { praise.random() }
+    val pop = remember { Animatable(0.4f) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            pop.snapTo(0.4f)
+            delay(180)
+            pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f))
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize()
+            .drawBehind {
+                val max = kotlin.math.hypot(size.width, size.height) / 2
+                drawCircle(color, radius = max * radius.value, center = center)
+            }
+            .clickable(remember { MutableInteractionSource() }, indication = null) { if (visible) onNext() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.safeDrawingPadding().padding(24.dp).widthIn(max = 520.dp).graphicsLayer {
+                scaleX = pop.value; scaleY = pop.value; alpha = radius.value
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(if (ok) "✓" else "✗", style = MaterialTheme.typography.displayLarge, color = if (ok) OkColor else BadColor, fontWeight = FontWeight.Black)
+            Text(word, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            if (ok) {
+                Text(stringResource(R.string.xp_gain, 10), style = MaterialTheme.typography.titleLarge, color = OkColor, fontWeight = FontWeight.Bold)
+                if (combo >= 2) Text("🔥 " + stringResource(R.string.combo, combo), style = MaterialTheme.typography.titleMedium)
+            } else {
+                detail?.let { Text(it, textAlign = TextAlign.Center) }
+                Text(answer, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(stringResource(R.string.tap_continue), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun ExerciseView(ex: Exercise, onAnswered: (Boolean) -> Unit, onNext: () -> Unit) {
-    val view = LocalView.current
+private fun ExerciseView(ex: Exercise, onAnswer: (Boolean, String?) -> Unit) {
     var result by remember { mutableStateOf<Boolean?>(null) }
-    var detail by remember { mutableStateOf<String?>(null) }
-    val answer: (Boolean, String?) -> Unit = { ok, d ->
-        if (result == null) {
-            result = ok
-            detail = d
-            view.buzz(if (ok) Buzz.RIGHT else Buzz.WRONG)
-            onAnswered(ok)
-        }
-    }
-
+    val answer: (Boolean, String?) -> Unit = { ok, d -> if (result == null) { result = ok; onAnswer(ok, d) } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(ex.card.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         when (ex) {
@@ -259,21 +391,6 @@ private fun ExerciseView(ex: Exercise, onAnswered: (Boolean) -> Unit, onNext: ()
             is Exercise.Terms -> TermsView(ex, result != null, answer)
             is Exercise.Order -> OrderView(ex, result != null, answer)
             is Exercise.Speak -> SpeakView(ex, result != null, answer)
-        }
-        AnimatedVisibility(result != null, enter = slideInVertically { it / 2 } + fadeIn()) {
-            val ok = result == true
-            Card(colors = CardDefaults.cardColors(containerColor = (if (ok) OkColor else BadColor).copy(alpha = 0.18f))) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(if (ok) R.string.right else R.string.wrong), style = MaterialTheme.typography.titleMedium,
-                        color = if (ok) OkColor else BadColor, fontWeight = FontWeight.Bold)
-                    detail?.let { Text(it) }
-                    Text(stringResource(R.string.answer), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(ex.card.answer)
-                    Button(onClick = { view.buzz(Buzz.TAP); onNext() }, Modifier.fillMaxWidth().padding(top = 6.dp).height(52.dp)) {
-                        Text(stringResource(R.string.next))
-                    }
-                }
-            }
         }
     }
 }

@@ -30,4 +30,10 @@
     <string name="back">Back</string>
     <string name="imported">Imported: %1$s</string>
     <string name="import_failed">Import failed: %1$s</string>
+    <string name="tap_answer">Tap to answer</string>
+    <string name="tap_continue">Tap to continue</string>
+    <string name="combo">%1$d in a row</string>
+    <string name="xp_gain">+%1$d XP</string>
+    <string-array name="praise"><item>Good!</item><item>Nice!</item><item>Great!</item><item>Exactly!</item><item>Strong!</item><item>Yes!</item></string-array>
+    <string-array name="comfort"><item>Not quite.</item><item>Almost.</item><item>Next time!</item></string-array>
 </resources>
