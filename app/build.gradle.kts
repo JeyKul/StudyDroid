@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,8 +14,25 @@ android {
         applicationId = "dev.jey.studydroid"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 8
+        versionName = "0.1.7"
+    }
+
+    // Release key: from CI secrets (env), or locally from ~/.android/keys/studydroid-release.properties.
+    // Without either, release falls back to the debug key.
+    val keyProps = Properties().apply {
+        val f = File(System.getProperty("user.home"), ".android/keys/studydroid-release.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val storePath = System.getenv("SIGNING_STORE_FILE") ?: keyProps.getProperty("storeFile")
+    val storePass = System.getenv("SIGNING_PASSWORD") ?: keyProps.getProperty("storePassword")
+    signingConfigs {
+        if (storePath != null && storePass != null) create("release") {
+            storeFile = file(storePath)
+            storePassword = storePass
+            keyAlias = "studydroid"
+            keyPassword = storePass
+        }
     }
 
     buildTypes {
@@ -21,9 +40,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Signed with the debug key so the APK installs directly. Fine for personal use;
-            // a Play Store release would need a real key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

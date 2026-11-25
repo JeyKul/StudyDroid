@@ -31,15 +31,31 @@ class TopicTest {
         }
     }
 
-    @Test fun choiceOptionsComeMostlyFromTheSameTopic() {
-        val card = deck.cards.first { it.id == "sv-rente-004" }
-        val topics = mutableListOf<String>()
-        repeat(40) {
+    @Test fun choiceNeverUsesOtherCardsAnswers() {
+        val answers = deck.cards.map { it.answer }.toSet()
+        for (card in deck.cards) repeat(10) {
             val ex = Exercises.make(card, deck.cards, 0, false)
-            if (ex is Exercise.Choose) ex.options.filter { it != card.answer }
-                .forEach { a -> topics += Exercises.topic(deck.cards.first { c -> c.answer == a }.id) }
+            if (ex is Exercise.Choose) ex.options.filter { it != card.answer }.forEach { o ->
+                assertTrue("\"$o\" is another card's answer", o !in answers)
+            }
         }
-        if (topics.isNotEmpty()) assertTrue(topics.count { it == "sv-rente" } * 2 >= topics.size)
+    }
+
+    @Test fun variantsChangeOneDetail() {
+        val v = Variants.of("Ohne Kinder beträgt es 60 %, mit Kindern 67 % des vorherigen Nettoeinkommens.", "de", deck.cards)
+        assertTrue(v.contains("Ohne Kinder beträgt es 67 %, mit Kindern 60 % des vorherigen Nettoeinkommens."))
+        assertTrue(v.contains("Ohne Kinder beträgt es 60 %, mit Kindern 67 % des vorherigen Bruttoeinkommens."))
+        assertTrue(Variants.of("Immer weniger Beitragszahler für immer mehr Rentenbezieher.", "de")
+            .contains("Immer mehr Beitragszahler für immer weniger Rentenbezieher."))
+    }
+
+    @Test fun reorderedPairIsNotAVariant() {
+        assertEquals(emptyList<String>(), Variants.of("Die gesetzlichen und privaten Krankenkassen.", "de"))
+    }
+
+    @Test fun cardWithoutDetailGetsNoChoice() {
+        val card = deck.cards.first { it.id == "sv-arbeit-001" } // Bundesagentur in Nürnberg
+        repeat(30) { assertTrue(Exercises.make(card, deck.cards, 0, false) !is Exercise.Choose) }
     }
 
     @Test fun answerWrappedOntoTwoLinesIsJoined() {

@@ -10,6 +10,7 @@ No AI, no server, fully offline: exercises are built from the cards themselves.
 ## Install
 
 Download the APK from the latest [Actions run](https://github.com/JeyKul/StudyDroid/actions) (artifact `StudyDroid-apk`),
+signed with the same release key every time, so updates install over the old version;
 open it on the phone and allow installing from that source.
 
 ## Decks

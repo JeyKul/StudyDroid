@@ -87,15 +87,23 @@ object Exercises {
 
     private fun gap(card: Card, deck: List<Card>): Exercise? {
         val (before, word, after) = findGap(card) ?: return null
-        val wrong = distractors(card, deck, synonyms(card) + fold(word), like = word).take(3)
+        // A changed number or the opposite word first ("privaten" for "gesetzlichen"), then other terms.
+        val exclude = synonyms(card) + fold(word)
+        val variants = Variants.of(word, card.lang, deck).filter { fold(it) !in exclude }.shuffled().take(2)
+        val wrong = (variants + distractors(card, deck, exclude + variants.map(::fold), like = word)).take(3)
         if (wrong.size < 2) return null
         return Exercise.Gap(card, before, word, after, (wrong + word).shuffled())
     }
 
+    /**
+     * Single choice only with options of the same shape as the answer: the answer with one detail
+     * changed (see [Variants]). Answers of other cards would answer other questions, so they're
+     * never used; a card without a changeable detail gets a different exercise instead.
+     */
     private fun choose(card: Card, deck: List<Card>): Exercise? {
-        val others = neighbours(card, deck).filter { it.answer != card.answer }.distinctBy { it.answer }.take(3)
-        if (others.size < 2) return null
-        return Exercise.Choose(card, card.answer, (others.map { it.answer } + card.answer).shuffled())
+        val wrong = Variants.of(card.answer, card.lang, deck).shuffled().take(3)
+        if (wrong.size < 2) return null
+        return Exercise.Choose(card, card.answer, (wrong + card.answer).shuffled())
     }
 
     private fun terms(card: Card, deck: List<Card>): Exercise? {
@@ -122,16 +130,24 @@ object Exercises {
         return Exercise.Match(card, pairs, pairs.keys.shuffled(), pairs.values.shuffled())
     }
 
-    /** Easy exercises for new cards, harder ones once a card has climbed a few boxes. */
-    fun make(card: Card, deck: List<Card>, box: Int, canSpeak: Boolean): Exercise {
+    /**
+     * Easy exercises for new cards, harder ones once a card has climbed a few boxes.
+     * [previous] is the last exercise's type: the same type twice in a row only if nothing else fits.
+     */
+    fun make(card: Card, deck: List<Card>, box: Int, canSpeak: Boolean, previous: Class<out Exercise>? = null): Exercise {
         val tiers: List<List<() -> Exercise?>> = listOf(
             listOf({ choose(card, deck) }, { gap(card, deck) }),
             listOf({ gap(card, deck) }, { terms(card, deck) }, { choose(card, deck) }, { match(card, deck) }),
             listOf({ terms(card, deck) }, { gap(card, deck) }, { order(card) }, { match(card, deck) }),
             listOf({ order(card) }, { terms(card, deck) }) + if (canSpeak) listOf({ Exercise.Speak(card) }) else emptyList(),
         )
-        for (make in tiers[box.coerceIn(0, tiers.size - 1)].shuffled()) make()?.let { return it }
-        return choose(card, deck) ?: Exercise.Speak(card)
+        var repeat: Exercise? = null
+        for (make in tiers[box.coerceIn(0, tiers.size - 1)].shuffled()) {
+            val ex = make() ?: continue
+            if (ex.javaClass != previous) return ex
+            repeat = repeat ?: ex
+        }
+        return repeat ?: gap(card, deck) ?: terms(card, deck) ?: order(card) ?: Exercise.Speak(card)
     }
 
     /** Speech/typing check: every key group needs one synonym somewhere in what was said. */

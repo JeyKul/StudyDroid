@@ -18,6 +18,9 @@ class Store(private val context: Context) {
         get() = prefs.getInt("xp", 0)
         set(v) = prefs.edit().putInt("xp", v).apply()
     val streak: Int get() = prefs.getInt("streak", 0)
+    var vibration: Boolean
+        get() = prefs.getBoolean("vibration", true)
+        set(v) = prefs.edit().putBoolean("vibration", v).apply()
     var disabled: Set<String>
         get() = prefs.getStringSet("disabled", emptySet())!!
         set(v) = prefs.edit().putStringSet("disabled", v).apply()

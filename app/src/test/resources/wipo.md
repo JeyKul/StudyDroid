@@ -222,7 +222,7 @@ source: "Die Versicherung soll die Versorgung Pflegebedürftiger sicherstellen."
 
 ## Welche Wahl haben freiwillig gesetzlich Krankenversicherte bei der Pflegeversicherung?
 id: sv-pflege-002
-answer: Sie können zwischen gesetzlicher und privater Pflegeversicherung wählen; für die gesetzliche ist ein Antrag nötig.
+answer: Sie können zwischen gesetzlicher und privater Pflegeversicherung wählen; dafür stellen sie einen Antrag bei der gesetzlichen Krankenkasse.
 keys:
 - gesetzlicher
 - privater Pflegeversicherung

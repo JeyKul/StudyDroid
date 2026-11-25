@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -39,13 +40,19 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 val OkColor = Color(0xFF3FA34D)
 val BadColor = Color(0xFFD9534F)
@@ -85,7 +92,13 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (results:
     var outcome by remember { mutableStateOf(Outcome(0, 0, 0, null)) }
     val progress by animateFloatAsState(index.toFloat() / cards.size, label = "progress")
     val card = cards[index]
-    val ex = remember(index) { Exercises.make(card, pool, store.state(card.id).box, canSpeak) }
+    val lastType = remember { arrayOfNulls<Class<out Exercise>>(1) } // not state: only read when the next card is built
+    val ex = remember(index) { Exercises.make(card, pool, store.state(card.id).box, canSpeak, lastType[0]).also { lastType[0] = it.javaClass } }
+    // OLED mode on an idle question: black screen, only the question left.
+    var dim by remember { mutableStateOf(false) }
+    val chrome by animateFloatAsState(if (dim) 0f else 1f, tween(600), label = "chrome")
+    val backdrop by animateColorAsState(if (dim) Color.Black else Color.Transparent, tween(600), label = "backdrop")
+    SystemBarsHidden(dim)
 
     val next = {
         haptics.press()
@@ -94,14 +107,14 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (results:
     }
 
     MaterialTheme(typography = MaterialTheme.typography.hyphenated(card.lang)) {
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(backdrop)) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).widthIn(max = 560.dp).align(Alignment.TopCenter),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.graphicsLayer { alpha = chrome }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("✕", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { haptics.miss(); confirmLeave = true }.padding(4.dp))
+                    modifier = Modifier.clickable(enabled = !dim) { haptics.miss(); confirmLeave = true }.padding(4.dp))
                 LinearProgressIndicator(progress = { progress }, Modifier.weight(1f))
                 Flame(combo)
                 XpCounter(xp)
@@ -113,7 +126,7 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (results:
                 modifier = Modifier.weight(1f),
             ) { (_, asking) ->
                 // A match exercise is about four cards, so don't show one of their questions.
-                if (asking) QuestionFocus(if (ex is Exercise.Match) stringResource(R.string.match_title) else card.question) { haptics.press(); phase = Phase.EXERCISE }
+                if (asking) QuestionFocus(if (ex is Exercise.Match) stringResource(R.string.match_title) else card.question, dim, { dim = it }) { haptics.press(); phase = Phase.EXERCISE }
                 else ExerciseView(ex, onMiss = { haptics.miss() }) { quality, detail ->
                     if (phase != Phase.EXERCISE) return@ExerciseView
                     val gained = Store.xpFor(quality)
@@ -200,40 +213,82 @@ private fun Flame(combo: Int) {
     }
 }
 
-/** The question alone, big and centered. Tap anywhere. After 25 s it starts pulsing as a nudge. */
+private const val NUDGE_AFTER = 25_000L
+private const val DIM_AFTER = 30_000L
+private const val OFF_AFTER = 10 * 60_000L
+
+/** Hides status and navigation bars while [hidden], so OLED mode is all black. */
 @Composable
-private fun QuestionFocus(question: String, onContinue: () -> Unit) {
-    val haptics = LocalHaptics.current
-    var idle by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(25_000)
-        idle = true
-        while (true) {
-            haptics.nudge()
-            delay(2_400)
-        }
+private fun SystemBarsHidden(hidden: Boolean) {
+    val view = LocalView.current
+    val window = (view.context as? Activity)?.window ?: return
+    DisposableEffect(hidden) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        if (hidden) {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+        } else bars.show(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
     }
+}
+
+/**
+ * The question alone, big and centered. Tap anywhere. Keeps the screen on while it waits:
+ * after 25 s it starts pulsing and nudging, after 30 s it goes into OLED mode ([dim]),
+ * after 10 min it stops and lets the screen turn off. A tap in OLED mode only wakes it.
+ */
+@Composable
+private fun QuestionFocus(question: String, dim: Boolean, onDim: (Boolean) -> Unit, onContinue: () -> Unit) {
+    val haptics = LocalHaptics.current
+    val view = LocalView.current
+    var idle by remember { mutableStateOf(false) }
+    var wakes by remember { mutableIntStateOf(0) }
+    // Paused while the app is in the background or the screen is off; starts fresh on return.
+    var resumed by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        resumed = true
+        onPauseOrDispose { resumed = false }
+    }
+    LaunchedEffect(wakes, resumed) {
+        idle = false
+        onDim(false)
+        if (!resumed) return@LaunchedEffect
+        view.keepScreenOn = true
+        delay(NUDGE_AFTER)
+        idle = true
+        val nudges = launch { while (true) { haptics.nudge(); delay(haptics.nudgeEveryMs) } }
+        delay(DIM_AFTER - NUDGE_AFTER)
+        onDim(true)
+        delay(OFF_AFTER - DIM_AFTER)
+        nudges.cancel()
+        view.keepScreenOn = false
+    }
+    DisposableEffect(Unit) { onDispose { view.keepScreenOn = false; onDim(false) } }
     val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
         0f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p",
     )
     val halo = MaterialTheme.colorScheme.primaryContainer
+    val hint by animateFloatAsState(if (dim) 0f else 1f, tween(600), label = "hint")
     Box(
-        Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onContinue),
+        Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) {
+            if (dim) wakes++ else onContinue()
+        },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             question, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
+            color = if (dim) Color.White.copy(alpha = 0.45f + pulse * 0.3f) else Color.Unspecified,
             modifier = Modifier
                 .graphicsLayer { if (idle) { val s = 1f + pulse * 0.04f; scaleX = s; scaleY = s } }
-                .background(if (idle) halo.copy(alpha = 0.25f + pulse * 0.5f) else Color.Transparent, RoundedCornerShape(28.dp))
+                .background(if (idle && !dim) halo.copy(alpha = 0.25f + pulse * 0.5f) else Color.Transparent, RoundedCornerShape(28.dp))
                 .padding(20.dp),
         )
         Text(
             stringResource(R.string.tap_answer), style = MaterialTheme.typography.labelLarge,
             color = if (idle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f + pulse * 0.55f),
             fontWeight = if (idle) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).graphicsLayer { alpha = hint },
         )
     }
 }

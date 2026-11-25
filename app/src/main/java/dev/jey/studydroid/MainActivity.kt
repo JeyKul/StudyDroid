@@ -33,6 +33,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val store = Store(applicationContext)
-        val haptics = Haptics(applicationContext)
+        val haptics = Haptics(applicationContext).apply { enabled = store.vibration }
         if (savedInstanceState == null) receive(intent)
         setContent {
             CompositionLocalProvider(LocalHaptics provides haptics) { StudyTheme { App(store, incoming) } }
@@ -301,6 +302,17 @@ private fun Home(store: Store, cards: List<Card>, onStart: () -> Unit, onDecks: 
         Row {
             TextButton(onClick = { haptics.tap(); onStats() }) { Text(stringResource(R.string.stats)) }
             TextButton(onClick = { haptics.tap(); onDecks() }) { Text(stringResource(R.string.decks)) }
+        }
+        var vibration by remember { mutableStateOf(store.vibration) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.vibration), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Switch(vibration, onCheckedChange = {
+                vibration = it
+                store.vibration = it
+                haptics.enabled = it
+                haptics.press()
+            }, Modifier.scale(0.8f))
         }
     }
 }
