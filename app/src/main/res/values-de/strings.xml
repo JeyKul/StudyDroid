@@ -60,4 +60,5 @@
     <string name="import_no_cards">Keine gültigen Karten in: %1$s</string>
     <string name="due_count">%1$d fällig</string>
     <string name="mastery_explain">Am Lernen: mindestens einmal beantwortet. Gelernt: so oft richtig, dass die Karte erst nach Tagen wiederkommt.</string>
+    <string name="match_title">Ordne die Fragen den richtigen Antworten zu</string>
 </resources>

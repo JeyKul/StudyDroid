@@ -60,4 +60,5 @@
     <string name="import_no_cards">No valid cards in: %1$s</string>
     <string name="due_count">%1$d due</string>
     <string name="mastery_explain">Learning: answered at least once. Learned: right often enough that it only comes back after days.</string>
+    <string name="match_title">Match the questions to their answers</string>
 </resources>

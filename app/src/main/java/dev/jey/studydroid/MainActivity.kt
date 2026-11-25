@@ -36,7 +36,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -97,7 +100,23 @@ fun StudyTheme(content: @Composable () -> Unit) {
         dark -> darkColorScheme(primary = Color(0xFF8BD68A))
         else -> lightColorScheme(primary = Color(0xFF2E6B30))
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography.hyphenated(), content = content)
+}
+
+/**
+ * Breaks long words with a hyphen ("Versicherungspflicht-grenze") instead of chopping off
+ * the last letter. [lang] picks the hyphenation rules, e.g. the deck's language.
+ */
+fun Typography.hyphenated(lang: String? = null): Typography {
+    val locales = lang?.let { androidx.compose.ui.text.intl.LocaleList(it) }
+    fun TextStyle.h() = copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph, localeList = locales ?: localeList)
+    return Typography(
+        displayLarge.h(), displayMedium.h(), displaySmall.h(),
+        headlineLarge.h(), headlineMedium.h(), headlineSmall.h(),
+        titleLarge.h(), titleMedium.h(), titleSmall.h(),
+        bodyLarge.h(), bodyMedium.h(), bodySmall.h(),
+        labelLarge.h(), labelMedium.h(), labelSmall.h(),
+    )
 }
 
 // ---------- Import helpers ----------

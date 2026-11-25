@@ -93,6 +93,7 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (results:
         else { index++; phase = Phase.QUESTION }
     }
 
+    MaterialTheme(typography = MaterialTheme.typography.hyphenated(card.lang)) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).widthIn(max = 560.dp).align(Alignment.TopCenter),
@@ -111,7 +112,8 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (results:
                 label = "phase",
                 modifier = Modifier.weight(1f),
             ) { (_, asking) ->
-                if (asking) QuestionFocus(card.question) { haptics.press(); phase = Phase.EXERCISE }
+                // A match exercise is about four cards, so don't show one of their questions.
+                if (asking) QuestionFocus(if (ex is Exercise.Match) stringResource(R.string.match_title) else card.question) { haptics.press(); phase = Phase.EXERCISE }
                 else ExerciseView(ex, onMiss = { haptics.miss() }) { quality, detail ->
                     if (phase != Phase.EXERCISE) return@ExerciseView
                     val gained = Store.xpFor(quality)
@@ -125,6 +127,7 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (results:
             }
         }
         ResultOverlay(phase == Phase.RESULT, outcome, card.answer, onShown = { xp = store.xp + pendingXp }, onNext = next)
+    }
     }
 }
 
