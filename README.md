@@ -14,7 +14,7 @@ open it on the phone and allow installing from that source.
 
 ## Decks
 
-The example deck is bundled. Import your own under **Decks → Import deck**.
+Import decks under **Decks → Import deck**, or share a `.md` file to StudyDroid from any app. **Decks → Copy AI prompt** gives a prompt that turns your notes into a deck.
 Optional extra card fields for better tap exercises:
 
 ```md

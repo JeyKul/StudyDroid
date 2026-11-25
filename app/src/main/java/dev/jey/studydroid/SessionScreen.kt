@@ -161,7 +161,21 @@ private fun XpCounter(xp: Int) {
     )
 }
 
-/** Combo flame in the top bar: bursts in big when it appears or grows, then keeps flickering. */
+/** Flickers three times, then stays still. Restarts when [key] changes. */
+@Composable
+private fun threeFlickers(key: Any): Float {
+    val f = remember { Animatable(1f) }
+    LaunchedEffect(key) {
+        repeat(3) {
+            f.animateTo(1.12f, tween(200))
+            f.animateTo(0.94f, tween(200))
+        }
+        f.animateTo(1f, tween(150))
+    }
+    return f.value
+}
+
+/** Combo flame in the top bar: bursts in big when it appears or grows, flickers three times, then rests. */
 @Composable
 private fun Flame(combo: Int) {
     val burst = remember { Animatable(0f) }
@@ -171,9 +185,7 @@ private fun Flame(combo: Int) {
             burst.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 220f))
         } else burst.animateTo(0f, tween(200))
     }
-    val flicker by rememberInfiniteTransition(label = "flicker").animateFloat(
-        0.92f, 1.1f, infiniteRepeatable(tween(260), RepeatMode.Reverse), label = "f",
-    )
+    val flicker = threeFlickers(combo)
     if (burst.value > 0.01f) {
         Text(
             "🔥$combo", fontSize = (18 + minOf(combo, 10)).sp, fontWeight = FontWeight.Black,
@@ -254,9 +266,7 @@ private fun ResultOverlay(visible: Boolean, o: Outcome, answer: String, onShown:
         when (o.quality) { 2 -> R.array.praise; 1 -> R.array.praise_second; else -> R.array.comfort },
     )
     val word = remember(visible, o) { praise.random() }
-    val flicker by rememberInfiniteTransition(label = "fl").animateFloat(
-        0.9f, 1.12f, infiniteRepeatable(tween(220), RepeatMode.Reverse), label = "f",
-    )
+    val flicker = threeFlickers(visible to o)
 
     Box(
         Modifier.fillMaxSize()
@@ -335,13 +345,16 @@ private fun OptionButton(text: String, mark: Boolean?, enabled: Boolean, onClick
     LaunchedEffect(mark) {
         if (mark == false) for (x in listOf(14f, -12f, 8f, -5f, 0f)) shake.animateTo(x, tween(45))
     }
+    var lines by remember(text) { mutableIntStateOf(1) }
     OutlinedButton(
         onClick = onClick, enabled = enabled && mark == null, colors = colors,
+        shape = if (lines <= 1) ButtonDefaults.outlinedShape else RoundedCornerShape(if (lines == 2) 20.dp else 14.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).graphicsLayer { translationX = shake.value },
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f), textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface)
+            Text(text, Modifier.weight(1f), textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface,
+                onTextLayout = { lines = it.lineCount })
             when (mark) {
                 true -> Text("✓", color = OkColor, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
                 false -> Text("✗", color = BadColor, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)

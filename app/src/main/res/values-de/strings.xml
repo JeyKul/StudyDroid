@@ -41,8 +41,8 @@
     <string name="try_again_match">Kein Paar – weiter so!</string>
     <string-array name="praise_second"><item>Geschafft!</item><item>Na also!</item><item>Zweiter Versuch zählt!</item></string-array>
     <string name="copy_prompt">KI-Prompt kopieren</string>
-    <string name="prompt_copied">Prompt kopiert. In deine KI einfügen, Notizen ans Ende.</string>
-    <string name="prompt_help">Prompt in ChatGPT, Claude o. Ä. einfügen, den Platzhalter durch deine Notizen ersetzen, die Antwort als .md-Datei speichern und hier importieren.</string>
+    <string name="prompt_copied">Prompt kopiert. In deine KI einfügen und Dateien anhängen.</string>
+    <string name="prompt_help">Prompt in ChatGPT, Claude o. Ä. einfügen und deine Dateien anhängen (PDFs, Fotos, Notizen) oder den Text darunter einfügen. Die Antwort als .md-Datei speichern und hier importieren oder an StudyDroid teilen.</string>
     <string name="leave_title">Wirklich aufhören?</string>
     <string name="leave_text">Diese Runde zählt dann nicht: keine XP, kein Fortschritt, keine Statistik, und deine Tagesserie wächst nicht.</string>
     <string name="leave_combo">Deine %1$der-Combo ist dann weg.</string>
@@ -54,5 +54,10 @@
     <string name="answered">beantwortet</string>
     <string name="first_try_pct">% beim 1. Versuch</string>
     <string name="mastery">Gelernt pro Deck</string>
-    <string name="mastery_line">%1$d gelernt · %2$d angefangen · %3$d Karten</string>
+    <string name="mastery_line">%1$d gelernt · %2$d am Lernen · %3$d neu</string>
+    <string name="setup_text">Noch keine Decks. Importiere ein Deck (.md) oder lass eine KI eins aus deinen Notizen machen.</string>
+    <string name="share_hint">Tipp: Du kannst eine .md-Datei aus jeder App an StudyDroid teilen – sie wird automatisch importiert.</string>
+    <string name="import_no_cards">Keine gültigen Karten in: %1$s</string>
+    <string name="due_count">%1$d fällig</string>
+    <string name="mastery_explain">Am Lernen: mindestens einmal beantwortet. Gelernt: so oft richtig, dass die Karte erst nach Tagen wiederkommt.</string>
 </resources>

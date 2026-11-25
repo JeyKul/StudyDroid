@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 class DeckTest {
-    private val deck = DeckParser.parse("ap1-fisi.md", File("src/main/assets/decks/ap1-fisi.md").readText())
+    private val deck = DeckParser.parse("ap1-fisi.md", javaClass.getResource("/ap1-fisi.md")!!.readText())
 
     @Test fun parsesBundledDeckWithoutProblems() {
         assertEquals(emptyList<String>(), deck.problems)

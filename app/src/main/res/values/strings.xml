@@ -41,8 +41,8 @@
     <string name="try_again_match">Not a pair – keep going!</string>
     <string-array name="praise_second"><item>Got it!</item><item>There you go!</item><item>Second try counts!</item></string-array>
     <string name="copy_prompt">Copy AI prompt</string>
-    <string name="prompt_copied">Prompt copied. Paste it into your AI, add your notes at the end.</string>
-    <string name="prompt_help">Paste the prompt into ChatGPT, Claude or similar, replace the placeholder with your notes, save the answer as a .md file and import it here.</string>
+    <string name="prompt_copied">Prompt copied. Paste it into your AI and attach your files.</string>
+    <string name="prompt_help">Paste the prompt into ChatGPT, Claude or similar and attach your files (PDFs, photos, notes) or paste your text below it. Save the answer as a .md file and import it here or share it to StudyDroid.</string>
     <string name="leave_title">Really leave?</string>
     <string name="leave_text">This round won\'t count: no XP, no progress, no stats, and your day streak won\'t grow.</string>
     <string name="leave_combo">Your %1$d combo will be gone.</string>
@@ -54,5 +54,10 @@
     <string name="answered">answered</string>
     <string name="first_try_pct">% first try</string>
     <string name="mastery">Learned per deck</string>
-    <string name="mastery_line">%1$d learned · %2$d started · %3$d cards</string>
+    <string name="mastery_line">%1$d learned · %2$d learning · %3$d new</string>
+    <string name="setup_text">No decks yet. Import a deck (.md) or let an AI make one from your notes.</string>
+    <string name="share_hint">Tip: you can also share a .md file to StudyDroid from any app – it imports automatically.</string>
+    <string name="import_no_cards">No valid cards in: %1$s</string>
+    <string name="due_count">%1$d due</string>
+    <string name="mastery_explain">Learning: answered at least once. Learned: right often enough that it only comes back after days.</string>
 </resources>

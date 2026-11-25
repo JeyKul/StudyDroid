@@ -104,16 +104,21 @@ class Store(private val context: Context) {
         prefs.edit().putInt("streak", next).putString("lastDay", today).apply()
     }
 
-    fun loadDecks(): List<Deck> {
-        val bundled = context.assets.list("decks").orEmpty().filter { it.endsWith(".md") }.map { name ->
-            DeckParser.parse(name, context.assets.open("decks/$name").bufferedReader().readText())
-        }
-        val imported = deckDir.listFiles().orEmpty().filter { it.name.endsWith(".md") }.sortedBy { it.name }
+    fun loadDecks(): List<Deck> =
+        deckDir.listFiles().orEmpty().filter { it.name.endsWith(".md") }.sortedBy { it.name }
             .map { DeckParser.parse(it.name, it.readText()) }
-        return bundled + imported
+
+    /** Saves the deck if it has at least one valid card; returns it, or null if it has none. */
+    fun importDeck(fileName: String, text: String): Deck? {
+        val deck = DeckParser.parse(fileName, text)
+        if (deck.cards.isEmpty()) return null
+        File(deckDir, fileName).writeText(text)
+        return deck
     }
 
-    fun isImported(deck: Deck) = File(deckDir, deck.file).exists()
+    fun removeDeck(deck: Deck) {
+        File(deckDir, deck.file).delete()
+    }
 
     /** Due cards first (most overdue first), then new ones, then whatever is due soonest. */
     fun pickSession(cards: List<Card>, size: Int = 10, newLimit: Int = 5): List<Card> {
