@@ -63,10 +63,37 @@ class Store(private val context: Context) {
             else -> MINUTE
         }
         progress[id] = CardState(box, due, s.seen + 1, s.right + if (quality > 0) 1 else 0)
-        val gained = when (quality) { 2 -> 10; 1 -> 5; else -> 0 }
+        val gained = xpFor(quality)
         xp += gained
         saveProgress()
         return gained
+    }
+
+    var sessions: Int
+        get() = prefs.getInt("sessions", 0)
+        private set(v) = prefs.edit().putInt("sessions", v).apply()
+    var answered: Int
+        get() = prefs.getInt("answered", 0)
+        private set(v) = prefs.edit().putInt("answered", v).apply()
+    var firstTry: Int
+        get() = prefs.getInt("firstTry", 0)
+        private set(v) = prefs.edit().putInt("firstTry", v).apply()
+    var correct: Int
+        get() = prefs.getInt("correct", 0)
+        private set(v) = prefs.edit().putInt("correct", v).apply()
+    var bestCombo: Int
+        get() = prefs.getInt("bestCombo", 0)
+        private set(v) = prefs.edit().putInt("bestCombo", v).apply()
+
+    /** A finished round counts all at once; an abandoned round counts nothing. */
+    fun commitSession(results: List<Pair<String, Int>>, combo: Int) {
+        for ((id, q) in results) record(id, q)
+        sessions += 1
+        answered += results.size
+        firstTry += results.count { it.second == 2 }
+        correct += results.count { it.second > 0 }
+        if (combo > bestCombo) bestCombo = combo
+        touchStreak()
     }
 
     fun touchStreak() {
@@ -103,6 +130,8 @@ class Store(private val context: Context) {
     }
 
     companion object {
+        fun xpFor(quality: Int) = when (quality) { 2 -> 10; 1 -> 5; else -> 0 }
+
         const val MINUTE = 60_000L
         private const val DAY = 24 * 60 * MINUTE
         val INTERVALS = longArrayOf(0, 10 * MINUTE, DAY, 3 * DAY, 7 * DAY, 21 * DAY)

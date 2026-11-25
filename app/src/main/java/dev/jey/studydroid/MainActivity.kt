@@ -58,6 +58,7 @@ private sealed interface Screen {
     data object Decks : Screen
     data class Session(val cards: List<Card>, val pool: List<Card>) : Screen
     data class Done(val right: Int, val total: Int) : Screen
+    data object Stats : Screen
 }
 
 @Composable
@@ -67,23 +68,26 @@ private fun App(store: Store) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     val active = decks.filter { it.file !in disabled }.flatMap { it.cards }
 
-    BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
+    BackHandler(enabled = screen != Screen.Home && screen !is Screen.Session) { screen = Screen.Home }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         val s0 = screen
         if (s0 is Screen.Session) {
-            Session(store, s0.cards, s0.pool, onDone = { r -> store.touchStreak(); screen = Screen.Done(r, s0.cards.size) })
+            Session(store, s0.cards, s0.pool,
+                onDone = { results, best -> store.commitSession(results, best); screen = Screen.Done(results.count { it.second > 0 }, s0.cards.size) },
+                onLeave = { screen = Screen.Home })
             return@Surface
         }
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
                 when (val s = screen) {
-                    Screen.Home -> Home(store, active, onStart = { screen = Screen.Session(store.pickSession(active), active) }, onDecks = { screen = Screen.Decks })
+                    Screen.Home -> Home(store, active, onStart = { screen = Screen.Session(store.pickSession(active), active) }, onDecks = { screen = Screen.Decks }, onStats = { screen = Screen.Stats })
                     Screen.Decks -> Decks(store, decks, disabled,
                         onToggle = { file, on -> disabled = if (on) disabled - file else disabled + file; store.disabled = disabled },
                         onChanged = { decks = store.loadDecks() },
                         onBack = { screen = Screen.Home })
                     is Screen.Session -> {}
+                    Screen.Stats -> Stats(store, decks.filter { it.file !in disabled }, onBack = { screen = Screen.Home })
                     is Screen.Done -> Done(store, s, onAgain = { screen = Screen.Session(store.pickSession(active), active) }, onHome = { screen = Screen.Home })
                 }
             }
@@ -104,7 +108,7 @@ private fun Stat(value: Int, label: String, modifier: Modifier) {
 }
 
 @Composable
-private fun Home(store: Store, cards: List<Card>, onStart: () -> Unit, onDecks: () -> Unit) {
+private fun Home(store: Store, cards: List<Card>, onStart: () -> Unit, onDecks: () -> Unit, onStats: () -> Unit) {
     val haptics = LocalHaptics.current
     val ctx = LocalContext.current
     val noCards = stringResource(R.string.no_cards)
@@ -122,7 +126,10 @@ private fun Home(store: Store, cards: List<Card>, onStart: () -> Unit, onDecks: 
             },
             modifier = Modifier.fillMaxWidth().height(64.dp),
         ) { Text(stringResource(R.string.start), style = MaterialTheme.typography.titleLarge) }
-        TextButton(onClick = onDecks) { Text(stringResource(R.string.decks)) }
+        Row {
+            TextButton(onClick = onStats) { Text(stringResource(R.string.stats)) }
+            TextButton(onClick = onDecks) { Text(stringResource(R.string.decks)) }
+        }
     }
 }
 
@@ -172,6 +179,16 @@ private fun Decks(store: Store, decks: List<Deck>, disabled: Set<String>, onTogg
         FilledTonalButton(onClick = { picker.launch(arrayOf("text/*", "application/octet-stream")) }, Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.import_deck))
         }
+        val copied = stringResource(R.string.prompt_copied)
+        OutlinedButton(onClick = {
+            val lang = if (java.util.Locale.getDefault().language == "de") "de" else "en"
+            val prompt = ctx.assets.open("prompt/$lang.md").bufferedReader().use { it.readText() }
+            val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("StudyDroid prompt", prompt))
+            // Android 13+ shows its own "copied" popup.
+            if (Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, copied, Toast.LENGTH_LONG).show()
+        }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.copy_prompt)) }
+        Text(stringResource(R.string.prompt_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = onBack, Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.back)) }
     }
 }
@@ -180,6 +197,40 @@ private fun displayName(ctx: android.content.Context, uri: Uri): String =
     ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
         if (it.moveToFirst()) it.getString(0) else null
     } ?: "deck-${System.currentTimeMillis()}.md"
+
+// ---------- Stats ----------
+
+@Composable
+private fun Stats(store: Store, decks: List<Deck>, onBack: () -> Unit) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.stats), style = MaterialTheme.typography.headlineMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat(store.streak, stringResource(R.string.streak), Modifier.weight(1f))
+            Stat(store.bestCombo, stringResource(R.string.best_combo), Modifier.weight(1f))
+            Stat(store.xp, stringResource(R.string.xp), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat(store.sessions, stringResource(R.string.rounds), Modifier.weight(1f))
+            Stat(store.answered, stringResource(R.string.answered), Modifier.weight(1f))
+            Stat(if (store.answered == 0) 0 else store.firstTry * 100 / store.answered, stringResource(R.string.first_try_pct), Modifier.weight(1f))
+        }
+        Text(stringResource(R.string.mastery), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+        for (deck in decks) {
+            val boxes = deck.cards.map { store.state(it.id) }
+            val learned = boxes.count { it.box >= 3 }
+            val started = boxes.count { it.seen > 0 }
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(deck.name, style = MaterialTheme.typography.titleSmall)
+                    LinearProgressIndicator(progress = { if (deck.cards.isEmpty()) 0f else learned.toFloat() / deck.cards.size }, Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.mastery_line, learned, started, deck.cards.size),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        TextButton(onClick = onBack, Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.back)) }
+    }
+}
 
 // ---------- Done ----------
 

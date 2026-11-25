@@ -19,6 +19,7 @@ data class Card(
     val distractors: List<String>,
     val gap: String,
     val lang: String,
+    val deck: String = "",
 )
 
 data class Deck(val file: String, val name: String, val lang: String, val cards: List<Card>, val problems: List<String>)
@@ -70,6 +71,7 @@ object DeckParser {
         var inNotes = false
         var cur: Builder? = null
         var list: String? = null
+        var last: String? = null // last field name, to join wrapped lines
 
         fun finish() {
             val b = cur ?: return
@@ -79,7 +81,7 @@ object DeckParser {
                 if (b.keys.isEmpty()) add("keys")
             }
             if (missing.isNotEmpty()) problems += "$file:${b.line}: card skipped, missing ${missing.joinToString()}"
-            else cards += Card(b.id, b.question, b.answer, b.keys.toList(), b.wrong.toList(), b.distractors, b.gap, lang)
+            else cards += Card(b.id, b.question, b.answer, b.keys.toList(), b.wrong.toList(), b.distractors, b.gap, lang, deckName)
             cur = null
         }
 
@@ -98,6 +100,7 @@ object DeckParser {
                 finish()
                 cur = Builder(line.substring(3).trim(), no)
                 list = null
+                last = null
                 continue
             }
             if (line.isEmpty()) continue
@@ -117,8 +120,14 @@ object DeckParser {
                 continue
             }
             val kv = splitField(line)
-            if (kv == null) { problems += "$file:$no: not understood: $line"; continue }
+            if (kv == null) {
+                // AI generators sometimes wrap the answer onto the next line: join it back.
+                if (last == "answer" && !line.startsWith("- ")) { b.answer = (b.answer + " " + line).trim(); continue }
+                if (last == "gap") { b.gap = (b.gap + " " + line).trim(); continue }
+                problems += "$file:$no: not understood: $line"; continue
+            }
             list = null
+            last = kv.first
             when (kv.first) {
                 "id" -> b.id = kv.second
                 "answer" -> b.answer = kv.second

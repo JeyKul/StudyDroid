@@ -27,9 +27,46 @@ object Exercises {
     private fun synonyms(card: Card) = card.keys.flatten().map(::fold).toSet()
 
     /** Own distractors and misconceptions first, then key terms of other cards. */
-    private fun distractors(card: Card, deck: List<Card>, exclude: Set<String>): List<String> {
+    // ---------- Topic similarity ----------
+    // Wrong options only help if they are plausible: "6.450 Euro" next to "Gewerkschaften" is a giveaway.
+    // So other cards are ranked by how close their topic is, and terms by whether they look alike.
+
+    /** "sv-kranken-003" → "sv-kranken"; the id without its number is the card's topic. */
+    fun topic(id: String) = id.replace(Regex("-?\\d+$"), "")
+
+    private val stop = setOf(
+        "welche", "welcher", "welches", "warum", "wodurch", "nennt", "material", "werden", "wird", "haben", "nach",
+        "einer", "einen", "eines", "durch", "sich", "nicht", "unter", "laut", "diese", "dieser", "their", "which", "what",
+    )
+
+    private fun words(c: Card): Set<String> =
+        fold(c.question + " " + c.answer).split(' ').filter { it.length > 4 && it !in stop }.toSet()
+
+    private fun hasDigit(s: String) = s.any { it.isDigit() }
+
+    /** Higher = closer topic. Same topic beats same subject beats shared words. */
+    fun relatedness(a: Card, b: Card): Double {
+        val ta = topic(a.id); val tb = topic(b.id)
+        var score = 0.0
+        if (ta == tb) score += 4
+        if (ta.substringBefore('-') == tb.substringBefore('-')) score += 2
+        if (a.deck == b.deck) score += 1
+        score += minOf(3, (words(a) intersect words(b)).size).toDouble()
+        if (hasDigit(a.answer) == hasDigit(b.answer)) score += 1
+        return score
+    }
+
+    /** Other cards, closest topic first; a little jitter so the same neighbours don't always show up. */
+    private fun neighbours(card: Card, deck: List<Card>): List<Card> =
+        deck.filter { it.id != card.id }.map { it to relatedness(card, it) + Math.random() * 1.5 }
+            .sortedByDescending { it.second }.map { it.first }
+
+    /** Own distractors and misconceptions first, then key terms of the closest cards. */
+    private fun distractors(card: Card, deck: List<Card>, exclude: Set<String>, like: String? = null): List<String> {
         val own = (card.distractors + card.wrong.map { it[0] }).shuffled()
-        val others = deck.filter { it.id != card.id }.shuffled().map { it.keys[0][0] }
+        var others = neighbours(card, deck).flatMap { c -> c.keys.map { it[0] } }
+        // A number gap gets number options, a word gap gets words.
+        if (like != null) others = others.sortedByDescending { if (hasDigit(it) == hasDigit(like)) 1 else 0 }
         val seen = exclude.toMutableSet()
         return (own + others).filter { val f = fold(it); f.isNotEmpty() && seen.add(f) }
     }
@@ -50,13 +87,13 @@ object Exercises {
 
     private fun gap(card: Card, deck: List<Card>): Exercise? {
         val (before, word, after) = findGap(card) ?: return null
-        val wrong = distractors(card, deck, synonyms(card) + fold(word)).take(3)
+        val wrong = distractors(card, deck, synonyms(card) + fold(word), like = word).take(3)
         if (wrong.size < 2) return null
         return Exercise.Gap(card, before, word, after, (wrong + word).shuffled())
     }
 
     private fun choose(card: Card, deck: List<Card>): Exercise? {
-        val others = deck.filter { it.id != card.id && it.answer != card.answer }.shuffled().take(3)
+        val others = neighbours(card, deck).filter { it.answer != card.answer }.distinctBy { it.answer }.take(3)
         if (others.size < 2) return null
         return Exercise.Choose(card, card.answer, (others.map { it.answer } + card.answer).shuffled())
     }
@@ -77,7 +114,7 @@ object Exercises {
     }
 
     private fun match(card: Card, deck: List<Card>): Exercise? {
-        val others = deck.filter { it.id != card.id }.distinctBy { it.answer }.filter { it.answer != card.answer }.shuffled().take(3)
+        val others = neighbours(card, deck).filter { it.answer != card.answer && it.question != card.question }.distinctBy { it.answer }.take(3)
         if (others.size < 2) return null
         val cards = others + card
         val pairs = cards.associate { it.question to it.answer }

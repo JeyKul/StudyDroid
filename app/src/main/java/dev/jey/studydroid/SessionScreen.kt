@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -66,7 +67,7 @@ private enum class Phase { QUESTION, EXERCISE, RESULT }
 private data class Outcome(val quality: Int, val xp: Int, val combo: Int, val detail: String?)
 
 @Composable
-fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (Int) -> Unit) {
+fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (results: List<Pair<String, Int>>, bestCombo: Int) -> Unit, onLeave: () -> Unit) {
     val ctx = LocalContext.current
     val haptics = LocalHaptics.current
     val canSpeak = remember { SpeechRecognizer.isRecognitionAvailable(ctx) }
@@ -74,6 +75,12 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (Int) -> 
     var right by remember { mutableIntStateOf(0) }
     var combo by remember { mutableIntStateOf(0) }
     var xp by remember { mutableIntStateOf(store.xp) }
+    val results = remember { mutableStateListOf<Pair<String, Int>>() }
+    var bestCombo by remember { mutableIntStateOf(0) }
+    var pendingXp by remember { mutableIntStateOf(0) }
+    var confirmLeave by remember { mutableStateOf(false) }
+    BackHandler { haptics.miss(); confirmLeave = true }
+    if (confirmLeave) LeaveDialog(combo, onStay = { haptics.tap(); confirmLeave = false }, onLeave = onLeave)
     var phase by remember { mutableStateOf(Phase.QUESTION) }
     var outcome by remember { mutableStateOf(Outcome(0, 0, 0, null)) }
     val progress by animateFloatAsState(index.toFloat() / cards.size, label = "progress")
@@ -82,7 +89,7 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (Int) -> 
 
     val next = {
         haptics.press()
-        if (index + 1 >= cards.size) onDone(right)
+        if (index + 1 >= cards.size) onDone(results.toList(), bestCombo)
         else { index++; phase = Phase.QUESTION }
     }
 
@@ -92,6 +99,8 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (Int) -> 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("✕", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { haptics.miss(); confirmLeave = true }.padding(4.dp))
                 LinearProgressIndicator(progress = { progress }, Modifier.weight(1f))
                 Flame(combo)
                 XpCounter(xp)
@@ -105,15 +114,29 @@ fun Session(store: Store, cards: List<Card>, pool: List<Card>, onDone: (Int) -> 
                 if (asking) QuestionFocus(card.question) { haptics.press(); phase = Phase.EXERCISE }
                 else ExerciseView(ex, onMiss = { haptics.miss() }) { quality, detail ->
                     if (phase != Phase.EXERCISE) return@ExerciseView
-                    val gained = store.record(card.id, quality)
+                    val gained = Store.xpFor(quality)
+                    results += card.id to quality
+                    pendingXp += gained
                     if (quality > 0) { right++; combo++ } else combo = 0
+                    if (combo > bestCombo) bestCombo = combo
                     outcome = Outcome(quality, gained, combo, detail)
                     phase = Phase.RESULT
                 }
             }
         }
-        ResultOverlay(phase == Phase.RESULT, outcome, card.answer, onShown = { xp = store.xp }, onNext = next)
+        ResultOverlay(phase == Phase.RESULT, outcome, card.answer, onShown = { xp = store.xp + pendingXp }, onNext = next)
     }
+}
+
+@Composable
+private fun LeaveDialog(combo: Int, onStay: () -> Unit, onLeave: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onStay,
+        title = { Text(stringResource(R.string.leave_title)) },
+        text = { Text(stringResource(R.string.leave_text) + if (combo >= 2) "\n\n🔥 " + stringResource(R.string.leave_combo, combo) else "") },
+        confirmButton = { Button(onClick = onStay) { Text(stringResource(R.string.leave_stay)) } },
+        dismissButton = { TextButton(onClick = onLeave) { Text(stringResource(R.string.leave_go), color = BadColor) } },
+    )
 }
 
 /** Rolls up to the new value, ticking the motor along the way. */

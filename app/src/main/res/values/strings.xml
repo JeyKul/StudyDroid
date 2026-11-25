@@ -40,4 +40,19 @@
     <string name="match_hint">Tap a question, then its answer.</string>
     <string name="try_again_match">Not a pair – keep going!</string>
     <string-array name="praise_second"><item>Got it!</item><item>There you go!</item><item>Second try counts!</item></string-array>
+    <string name="copy_prompt">Copy AI prompt</string>
+    <string name="prompt_copied">Prompt copied. Paste it into your AI, add your notes at the end.</string>
+    <string name="prompt_help">Paste the prompt into ChatGPT, Claude or similar, replace the placeholder with your notes, save the answer as a .md file and import it here.</string>
+    <string name="leave_title">Really leave?</string>
+    <string name="leave_text">This round won\'t count: no XP, no progress, no stats, and your day streak won\'t grow.</string>
+    <string name="leave_combo">Your %1$d combo will be gone.</string>
+    <string name="leave_stay">Keep going</string>
+    <string name="leave_go">Leave</string>
+    <string name="stats">Stats</string>
+    <string name="best_combo">best combo</string>
+    <string name="rounds">rounds</string>
+    <string name="answered">answered</string>
+    <string name="first_try_pct">% first try</string>
+    <string name="mastery">Learned per deck</string>
+    <string name="mastery_line">%1$d learned · %2$d started · %3$d cards</string>
 </resources>
