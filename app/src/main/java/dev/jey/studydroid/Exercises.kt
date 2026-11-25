@@ -12,6 +12,8 @@ sealed interface Exercise {
     data class Terms(override val card: Card, val right: Set<String>, val options: List<String>) : Exercise
     data class Order(override val card: Card, val words: List<String>, val tiles: List<String>) : Exercise
     data class Speak(override val card: Card) : Exercise
+    /** Assign each question (left) to its answer (right). [pairs] maps question to answer. */
+    data class Match(override val card: Card, val pairs: Map<String, String>, val left: List<String>, val right: List<String>) : Exercise
 }
 
 object Exercises {
@@ -74,12 +76,21 @@ object Exercises {
         return Exercise.Order(card, words, tiles)
     }
 
+    private fun match(card: Card, deck: List<Card>): Exercise? {
+        val others = deck.filter { it.id != card.id }.distinctBy { it.answer }.filter { it.answer != card.answer }.shuffled().take(3)
+        if (others.size < 2) return null
+        val cards = others + card
+        val pairs = cards.associate { it.question to it.answer }
+        if (pairs.size != cards.size) return null
+        return Exercise.Match(card, pairs, pairs.keys.shuffled(), pairs.values.shuffled())
+    }
+
     /** Easy exercises for new cards, harder ones once a card has climbed a few boxes. */
     fun make(card: Card, deck: List<Card>, box: Int, canSpeak: Boolean): Exercise {
         val tiers: List<List<() -> Exercise?>> = listOf(
             listOf({ choose(card, deck) }, { gap(card, deck) }),
-            listOf({ gap(card, deck) }, { terms(card, deck) }, { choose(card, deck) }),
-            listOf({ terms(card, deck) }, { gap(card, deck) }, { order(card) }),
+            listOf({ gap(card, deck) }, { terms(card, deck) }, { choose(card, deck) }, { match(card, deck) }),
+            listOf({ terms(card, deck) }, { gap(card, deck) }, { order(card) }, { match(card, deck) }),
             listOf({ order(card) }, { terms(card, deck) }) + if (canSpeak) listOf({ Exercise.Speak(card) }) else emptyList(),
         )
         for (make in tiers[box.coerceIn(0, tiers.size - 1)].shuffled()) make()?.let { return it }

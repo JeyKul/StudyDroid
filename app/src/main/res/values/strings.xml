@@ -36,4 +36,8 @@
     <string name="xp_gain">+%1$d XP</string>
     <string-array name="praise"><item>Good!</item><item>Nice!</item><item>Great!</item><item>Exactly!</item><item>Strong!</item><item>Yes!</item></string-array>
     <string-array name="comfort"><item>Not quite.</item><item>Almost.</item><item>Next time!</item></string-array>
+    <string name="try_again">Wrong – one more try!</string>
+    <string name="match_hint">Tap a question, then its answer.</string>
+    <string name="try_again_match">Not a pair – keep going!</string>
+    <string-array name="praise_second"><item>Got it!</item><item>There you go!</item><item>Second try counts!</item></string-array>
 </resources>

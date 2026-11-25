@@ -46,13 +46,27 @@ class Store(private val context: Context) {
 
     fun state(id: String) = progress[id] ?: CardState()
 
-    fun record(id: String, correct: Boolean) {
+    /**
+     * @param quality 2 = right on the first try, 1 = right on the second try, 0 = wrong
+     * @return XP gained
+     */
+    fun record(id: String, quality: Int): Int {
         val s = state(id)
-        val box = if (correct) minOf(s.box + 1, INTERVALS.size - 1) else maxOf(0, s.box - 2)
-        val due = System.currentTimeMillis() + if (correct) INTERVALS[box] else MINUTE
-        progress[id] = CardState(box, due, s.seen + 1, s.right + if (correct) 1 else 0)
-        if (correct) xp += 10
+        val box = when (quality) {
+            2 -> minOf(s.box + 1, INTERVALS.size - 1)
+            1 -> s.box
+            else -> maxOf(0, s.box - 2)
+        }
+        val due = System.currentTimeMillis() + when (quality) {
+            2 -> INTERVALS[box]
+            1 -> 10 * MINUTE
+            else -> MINUTE
+        }
+        progress[id] = CardState(box, due, s.seen + 1, s.right + if (quality > 0) 1 else 0)
+        val gained = when (quality) { 2 -> 10; 1 -> 5; else -> 0 }
+        xp += gained
         saveProgress()
+        return gained
     }
 
     fun touchStreak() {

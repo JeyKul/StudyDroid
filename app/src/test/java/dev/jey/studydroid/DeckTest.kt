@@ -29,6 +29,11 @@ class DeckTest {
                     is Exercise.Terms -> assertTrue(ex.options.containsAll(ex.right))
                     is Exercise.Order -> assertEquals(ex.words.sorted(), ex.tiles.sorted())
                     is Exercise.Speak -> {}
+                    is Exercise.Match -> {
+                        assertTrue(ex.pairs[card.question] == card.answer)
+                        assertEquals(ex.left.toSet(), ex.pairs.keys)
+                        assertEquals(ex.right.toSet(), ex.pairs.values.toSet())
+                    }
                 }
             }
         }
