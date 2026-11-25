@@ -1,0 +1,9 @@
+{
+  "name": "StudyDroid",
+  "short_name": "StudyDroid",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#1e2a1f",
+  "theme_color": "#1e2a1f",
+  "icons": [{ "src": "icon.png", "sizes": "128x128", "type": "image/png" }]
+}

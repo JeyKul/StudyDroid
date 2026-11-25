@@ -1,0 +1,111 @@
+:root {
+  --panel: rgba(20, 22, 26, 0.82);
+  --text: #f2f2f2;
+  --muted: #b5b9c0;
+  --accent: #5fbf4a;
+  --ok: #4caf50;
+  --bad: #e5534b;
+  --missed: #e0a030;
+  --btn: rgba(255, 255, 255, 0.1);
+  --btn-border: rgba(255, 255, 255, 0.22);
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  min-height: 100dvh;
+  font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: #2b3a2c linear-gradient(160deg, #3b5e3a 0%, #24352a 55%, #1a2230 100%) fixed;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+
+#app { width: 100%; max-width: 560px; }
+
+.box {
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+
+h1, h2 { margin: 0 0 12px; }
+.home { text-align: center; }
+
+.stats { display: flex; gap: 10px; justify-content: center; margin: 14px 0 20px; }
+.stat { flex: 1; background: var(--btn); border-radius: 10px; padding: 10px 4px; }
+.stat b { display: block; font-size: 1.6em; }
+.stat span { font-size: 0.75em; color: var(--muted); }
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--btn);
+  border: 2px solid var(--btn-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 6px 0;
+  width: 100%;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active:not(:disabled) { transform: scale(0.98); }
+button:disabled { cursor: default; opacity: 0.85; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #0e1a0c; font-weight: 700; }
+button.big { padding: 16px; font-size: 1.05em; }
+button.link { background: none; border: none; color: var(--muted); text-decoration: underline; }
+button.small { width: auto; padding: 4px 10px; font-size: 0.8em; margin: 0 0 0 8px; }
+
+.bar { height: 6px; background: var(--btn); border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
+.bar div { height: 100%; background: var(--accent); transition: width 0.3s; }
+
+.question { font-size: 1.15em; font-weight: 700; margin: 0 0 6px; }
+.hint { color: var(--muted); font-size: 0.85em; margin: 0 0 10px; }
+.sentence { background: rgba(0, 0, 0, 0.25); border-radius: 10px; padding: 12px; }
+.slot { display: inline-block; min-width: 3em; border-bottom: 2px solid var(--muted); padding: 0 4px; font-weight: 700; }
+
+.option { text-align: left; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { width: auto; margin: 0; padding: 10px 14px; }
+.chip.picked { border-color: var(--accent); background: rgba(95, 191, 74, 0.25); }
+.chip:disabled { opacity: 0.3; }
+.built { display: flex; flex-wrap: wrap; gap: 8px; min-height: 58px; padding: 8px; margin-bottom: 12px;
+  border: 2px dashed var(--btn-border); border-radius: 10px; }
+.built .chip:disabled { opacity: 1; }
+
+.ok, .slot.ok { border-color: var(--ok) !important; background: rgba(76, 175, 80, 0.3) !important; }
+.bad, .slot.bad { border-color: var(--bad) !important; background: rgba(229, 83, 75, 0.3) !important; }
+.missed { border-color: var(--missed) !important; border-style: dashed !important; }
+
+.feedback { margin-top: 14px; padding: 12px; border-radius: 10px; border: 2px solid; }
+.feedback p { margin: 6px 0; }
+.feedback small { color: var(--muted); }
+
+textarea {
+  width: 100%; font: inherit; color: var(--text); background: rgba(0, 0, 0, 0.3);
+  border: 2px solid var(--btn-border); border-radius: 10px; padding: 10px; margin: 6px 0; resize: vertical;
+}
+.mic { user-select: none; -webkit-user-select: none; }
+.mic.on { background: var(--bad); border-color: var(--bad); }
+
+.deck { padding: 8px 0; border-bottom: 1px solid var(--btn-border); }
+.deck label { display: inline-flex; gap: 6px; align-items: center; }
+.deck details { font-size: 0.8em; color: var(--muted); }
+
+.big-text { font-size: 1.3em; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: #000c; padding: 10px 16px; border-radius: 8px; font-size: 0.9em;
+}
