@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="start">Start</string>
+    <string name="due">due</string>
+    <string name="streak">day streak</string>
+    <string name="xp">XP</string>
+    <string name="decks">Decks</string>
+    <string name="import_deck">Import deck</string>
+    <string name="check">Check</string>
+    <string name="next">Next</string>
+    <string name="done">Done!</string>
+    <string name="again">Another round</string>
+    <string name="home">Home</string>
+    <string name="right">Correct!</string>
+    <string name="wrong">Not quite.</string>
+    <string name="answer">Answer</string>
+    <string name="gap_hint">Tap the missing word.</string>
+    <string name="choose_hint">Which answer is right?</string>
+    <string name="terms_hint">Tap every term that belongs in the answer.</string>
+    <string name="order_hint">Tap the words in the right order.</string>
+    <string name="speak_hint">Say or type the answer.</string>
+    <string name="speak">Speak</string>
+    <string name="type_here">…or type here</string>
+    <string name="no_cards">No cards enabled.</string>
+    <string name="remove">Remove</string>
+    <string name="missing">Still missing: %1$s</string>
+    <string name="result">%1$d of %2$d correct</string>
+    <string name="problems">%1$d problems</string>
+    <string name="cards">%1$d cards</string>
+    <string name="back">Back</string>
+    <string name="imported">Imported: %1$s</string>
+    <string name="import_failed">Import failed: %1$s</string>
+</resources>

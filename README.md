@@ -1,0 +1,29 @@
+# StudyDroid
+
+Small native Android app for studying [StudyCraft](https://github.com/JeyKul/studycraft) decks on the go.
+No AI, no server, fully offline: exercises are built from the cards themselves.
+
+- Fill the gap, multiple choice, pick the right terms, put words in order, speak or type
+- Same `.md` deck format and card ids as the Minecraft mod
+- Material You colors, haptic feedback, spaced repetition (Leitner boxes)
+
+## Install
+
+Download the APK from the latest [Actions run](https://github.com/JeyKul/StudyDroid/actions) (artifact `StudyDroid-apk`),
+open it on the phone and allow installing from that source.
+
+## Decks
+
+The example deck is bundled. Import your own under **Decks → Import deck**.
+Optional extra card fields for better tap exercises:
+
+```md
+gap: Ping sendet {ICMP}-Echo-Requests.
+distractors: TCP, UDP, ARP
+```
+
+## Build
+
+```sh
+./gradlew testDebugUnitTest assembleRelease
+```

@@ -1,0 +1,96 @@
+package dev.jey.studydroid
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+
+/** Leitner box progress per card id. Ids match the mod, so progress can be synced later. */
+data class CardState(val box: Int = 0, val due: Long = 0, val seen: Int = 0, val right: Int = 0)
+
+class Store(private val context: Context) {
+    private val prefs = context.getSharedPreferences("studydroid", Context.MODE_PRIVATE)
+    private val progressFile = File(context.filesDir, "progress.json")
+    val deckDir = File(context.filesDir, "decks").apply { mkdirs() }
+
+    val progress: MutableMap<String, CardState> = loadProgress()
+    var xp: Int
+        get() = prefs.getInt("xp", 0)
+        set(v) = prefs.edit().putInt("xp", v).apply()
+    val streak: Int get() = prefs.getInt("streak", 0)
+    var disabled: Set<String>
+        get() = prefs.getStringSet("disabled", emptySet())!!
+        set(v) = prefs.edit().putStringSet("disabled", v).apply()
+
+    private fun loadProgress(): MutableMap<String, CardState> {
+        val map = mutableMapOf<String, CardState>()
+        runCatching {
+            val o = JSONObject(progressFile.readText())
+            for (id in o.keys()) {
+                val c = o.getJSONObject(id)
+                map[id] = CardState(c.optInt("box"), c.optLong("due"), c.optInt("seen"), c.optInt("right"))
+            }
+        }
+        return map
+    }
+
+    private fun saveProgress() {
+        val o = JSONObject()
+        for ((id, s) in progress) {
+            o.put(id, JSONObject().put("box", s.box).put("due", s.due).put("seen", s.seen).put("right", s.right))
+        }
+        val tmp = File(progressFile.path + ".tmp")
+        tmp.writeText(o.toString())
+        tmp.renameTo(progressFile)
+    }
+
+    fun state(id: String) = progress[id] ?: CardState()
+
+    fun record(id: String, correct: Boolean) {
+        val s = state(id)
+        val box = if (correct) minOf(s.box + 1, INTERVALS.size - 1) else maxOf(0, s.box - 2)
+        val due = System.currentTimeMillis() + if (correct) INTERVALS[box] else MINUTE
+        progress[id] = CardState(box, due, s.seen + 1, s.right + if (correct) 1 else 0)
+        if (correct) xp += 10
+        saveProgress()
+    }
+
+    fun touchStreak() {
+        val today = LocalDate.now().toString()
+        val last = prefs.getString("lastDay", "")
+        if (last == today) return
+        val next = if (last == LocalDate.now().minusDays(1).toString()) streak + 1 else 1
+        prefs.edit().putInt("streak", next).putString("lastDay", today).apply()
+    }
+
+    fun loadDecks(): List<Deck> {
+        val bundled = context.assets.list("decks").orEmpty().filter { it.endsWith(".md") }.map { name ->
+            DeckParser.parse(name, context.assets.open("decks/$name").bufferedReader().readText())
+        }
+        val imported = deckDir.listFiles().orEmpty().filter { it.name.endsWith(".md") }.sortedBy { it.name }
+            .map { DeckParser.parse(it.name, it.readText()) }
+        return bundled + imported
+    }
+
+    fun isImported(deck: Deck) = File(deckDir, deck.file).exists()
+
+    /** Due cards first (most overdue first), then new ones, then whatever is due soonest. */
+    fun pickSession(cards: List<Card>, size: Int = 10, newLimit: Int = 5): List<Card> {
+        val now = System.currentTimeMillis()
+        val due = cards.filter { progress[it.id]?.let { s -> s.due <= now } == true }.sortedBy { progress[it.id]!!.due }
+        val fresh = cards.filter { it.id !in progress }.take(newLimit)
+        val later = cards.filter { progress[it.id]?.let { s -> s.due > now } == true }.sortedBy { progress[it.id]!!.due }
+        return (due + fresh + later).take(size)
+    }
+
+    fun dueCount(cards: List<Card>): Int {
+        val now = System.currentTimeMillis()
+        return cards.count { (progress[it.id]?.due ?: 0) <= now }
+    }
+
+    companion object {
+        const val MINUTE = 60_000L
+        private const val DAY = 24 * 60 * MINUTE
+        val INTERVALS = longArrayOf(0, 10 * MINUTE, DAY, 3 * DAY, 7 * DAY, 21 * DAY)
+    }
+}

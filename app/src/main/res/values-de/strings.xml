@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="start">Los geht\'s</string>
+    <string name="due">fällig</string>
+    <string name="streak">Tage in Folge</string>
+    <string name="xp">XP</string>
+    <string name="decks">Decks</string>
+    <string name="import_deck">Deck importieren</string>
+    <string name="check">Prüfen</string>
+    <string name="next">Weiter</string>
+    <string name="done">Fertig!</string>
+    <string name="again">Noch eine Runde</string>
+    <string name="home">Start</string>
+    <string name="right">Richtig!</string>
+    <string name="wrong">Nicht ganz.</string>
+    <string name="answer">Lösung</string>
+    <string name="gap_hint">Tippe das fehlende Wort.</string>
+    <string name="choose_hint">Welche Antwort stimmt?</string>
+    <string name="terms_hint">Tippe alle Begriffe, die in die Antwort gehören.</string>
+    <string name="order_hint">Tippe die Wörter in der richtigen Reihenfolge.</string>
+    <string name="speak_hint">Sag oder schreib die Antwort.</string>
+    <string name="speak">Sprechen</string>
+    <string name="type_here">…oder hier tippen</string>
+    <string name="no_cards">Keine Karten aktiv.</string>
+    <string name="remove">Entfernen</string>
+    <string name="missing">Fehlt noch: %1$s</string>
+    <string name="result">%1$d von %2$d richtig</string>
+    <string name="problems">%1$d Probleme</string>
+    <string name="cards">%1$d Karten</string>
+    <string name="back">Zurück</string>
+    <string name="imported">Importiert: %1$s</string>
+    <string name="import_failed">Import fehlgeschlagen: %1$s</string>
+</resources>
